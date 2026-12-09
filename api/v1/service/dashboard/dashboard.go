@@ -1190,11 +1190,12 @@ func (d *dashboard) Txs(txType TxType, addr ...Addr) (Txs, error) {
 					END
 			END), 0)::text AS total_value,
 		TO_TIMESTAMP(pt."timestamp") AT TIME ZONE 'UTC' as timestamp`,
+	// price_tx_id_idx scans all of price for a token with no earlier quote; the row comparison steers the planner to price_token_id_tx_id_idx.
 	).Table("(?) AS pt", subQuery).Joins(fmt.Sprintf(`
 		JOIN tokens AS t0 ON pt.asset0 = t0.address AND pt.chain_id = t0.chain_id
 		JOIN tokens AS t1 ON pt.asset1 = t1.address AND pt.chain_id = t1.chain_id
-		LEFT JOIN LATERAL (SELECT price FROM price p WHERE %s AND p.token_id = t0.id AND p.tx_id <= pt.id ORDER BY p.tx_id DESC LIMIT 1) pr0 ON TRUE
-		LEFT JOIN LATERAL (SELECT price FROM price p WHERE %s AND p.token_id = t1.id AND p.tx_id <= pt.id ORDER BY p.tx_id DESC LIMIT 1) pr1 ON TRUE
+		LEFT JOIN LATERAL (SELECT price FROM price p WHERE %s AND p.token_id = t0.id AND (p.token_id, p.tx_id) <= (t0.id, pt.id) ORDER BY p.tx_id DESC LIMIT 1) pr0 ON TRUE
+		LEFT JOIN LATERAL (SELECT price FROM price p WHERE %s AND p.token_id = t1.id AND (p.token_id, p.tx_id) <= (t1.id, pt.id) ORDER BY p.tx_id DESC LIMIT 1) pr1 ON TRUE
 	`, visibility.Price("p"), visibility.Price("p")),
 	).Order(`pt. "timestamp" DESC`)
 
@@ -1240,11 +1241,12 @@ func (d *dashboard) TxsOfToken(txType TxType, tokenAddrs ...Addr) (Txs, error) {
 					END
 			END), 0)::text AS total_value,
 		TO_TIMESTAMP(pt."timestamp") AT TIME ZONE 'UTC' as timestamp`,
+	// price_tx_id_idx scans all of price for a token with no earlier quote; the row comparison steers the planner to price_token_id_tx_id_idx.
 	).Table("(?) AS pt", subQuery).Joins(fmt.Sprintf(`
 		JOIN tokens AS t0 ON pt.asset0 = t0.address AND pt.chain_id = t0.chain_id
 		JOIN tokens AS t1 ON pt.asset1 = t1.address AND pt.chain_id = t1.chain_id
-		LEFT JOIN LATERAL (SELECT price FROM price p WHERE %s AND p.token_id = t0.id AND p.tx_id <= pt.id ORDER BY p.tx_id DESC LIMIT 1) pr0 ON TRUE
-		LEFT JOIN LATERAL (SELECT price FROM price p WHERE %s AND p.token_id = t1.id AND p.tx_id <= pt.id ORDER BY p.tx_id DESC LIMIT 1) pr1 ON TRUE
+		LEFT JOIN LATERAL (SELECT price FROM price p WHERE %s AND p.token_id = t0.id AND (p.token_id, p.tx_id) <= (t0.id, pt.id) ORDER BY p.tx_id DESC LIMIT 1) pr0 ON TRUE
+		LEFT JOIN LATERAL (SELECT price FROM price p WHERE %s AND p.token_id = t1.id AND (p.token_id, p.tx_id) <= (t1.id, pt.id) ORDER BY p.tx_id DESC LIMIT 1) pr1 ON TRUE
 	`, visibility.Price("p"), visibility.Price("p")),
 	).Order(`pt. "timestamp" DESC`)
 
